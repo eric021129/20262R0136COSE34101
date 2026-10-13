@@ -124,6 +124,7 @@ userinit(void)
   extern char _binary_initcode_start[], _binary_initcode_size[];
 
   p = allocproc();
+  p->priority = 5;
   
   initproc = p;
   if((p->pgdir = setupkvm()) == 0)
@@ -198,8 +199,9 @@ fork(void)
   }
   np->sz = curproc->sz;
   np->parent = curproc;
+  np->priority = curproc->priority;
   *np->tf = *curproc->tf;
-
+  
   // Clear %eax so that fork returns 0 in the child.
   np->tf->eax = 0;
 
@@ -546,6 +548,14 @@ setnice(int pid, int nice)
     /* * WRITE YOUR CODE    */
     /* ******************** */
 
+    for (p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+        if (p->pid == pid) {
+	    p->priority = nice;
+	    release(&ptable.lock);
+	    return 0;
+	}
+    }
+
     release(&ptable.lock);
     return -1;
 }
@@ -559,6 +569,14 @@ getnice(int pid)
     /* ******************** */
     /* * WRITE YOUR CODE    */
     /* ******************** */
+
+    for (p = ptable.proc; p < &ptable.proc[NPROC]; p++) {
+        if(p->pid == pid) {
+	    int nice = p->priority;
+	    release(&ptable.lock);
+	    return nice;
+	}
+    }
 
     release(&ptable.lock);
     return -1;
@@ -574,6 +592,17 @@ ps(void)
     /* ******************** */
     /* * WRITE YOUR CODE    */
     /* ******************** */
+    
+    for (p = ptable.proc; p < &ptable.proc[NPROC]; p++) {
+    if (p->state == SLEEPING)
+        cprintf("%s\t%d\t%d\t%d\t%d\tSLEEPING\n", p->name, p->pid, p->parent ? p->parent->pid : -1, p->sz, p->priority);
+
+    if(p->state == RUNNABLE)
+        cprintf("%s\t%d\t%d\t%d\t%d\tRUNNABLE\n", p->name, p->pid, p->parent ? p->parent->pid : -1, p->sz, p->priority);
+
+    if(p->state == RUNNING)
+        cprintf("%s\t%d\t%d\t%d\t%d\tRUNNING\n", p->name, p->pid, p->parent ? p->parent->pid : -1, p->sz, p->priority);
+    }
 
     release(&ptable.lock);
     return;
